@@ -1,0 +1,8 @@
+{
+  "name": "DeepLead Collector",
+  "description": "Autonomous AI research and directory-building automation tool that deeply researches verified public web and map listings, extracts structured contact details, and exports clean Excel (.xlsx) workbooks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
