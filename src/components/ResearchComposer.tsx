@@ -18,7 +18,8 @@ interface ResearchComposerProps {
   onStop: () => void;
 }
 
-const EXAMPLE_QUERIES = [
+const PAGES = import.meta.env.MODE === 'pages';
+const EXAMPLE_QUERIES = PAGES ? ['Hotels in Chennai', 'Hospitals in Tondiarpet, Chennai', 'Travel agencies in Bengaluru'] : [
   'All overseas education companies in Chennai',
   'All doctors list in Chennai',
   'Digital marketing agencies in Bengaluru',
@@ -96,10 +97,10 @@ export function ResearchComposer({
             id="research-heading"
             className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance"
           >
-            Autonomous Lead &amp; Directory Research
+            {PAGES ? 'Business Directory Search' : 'Autonomous Lead & Directory Research'}
           </h1>
           <p className="mt-1.5 text-sm text-slate-600 max-w-2xl">
-            Enter any natural-language directory query. The pipeline decomposes neighborhoods and specialties, verifies public web and map listings, enriches contacts, and builds a formatted Excel workbook.
+            {PAGES ? 'Search OpenStreetMap for businesses by category or name and location. Export available contact details and source links to Excel or CSV.' : 'Enter any natural-language directory query. The pipeline decomposes neighborhoods and specialties, verifies public web and map listings, enriches contacts, and builds a formatted Excel workbook.'}
           </p>
         </div>
 
@@ -138,7 +139,7 @@ export function ResearchComposer({
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
                 disabled={isActive}
-                placeholder='e.g., "All overseas education companies in Chennai"'
+                placeholder={PAGES ? 'e.g., Hotels in Chennai' : 'e.g., All overseas education companies in Chennai'}
                 className="w-full h-11 pl-10 pr-4 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
@@ -149,7 +150,7 @@ export function ResearchComposer({
                 disabled={isSubmitting || query.trim().length < 3}
                 className="h-11 px-6 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {isSubmitting ? 'Starting...' : 'Start Deep Research'}
+                {isSubmitting ? 'Starting...' : PAGES ? 'Search Directory' : 'Start Deep Research'}
               </button>
             ) : (
               <div className="flex items-center gap-2 shrink-0">
@@ -203,7 +204,7 @@ export function ResearchComposer({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 border-t border-slate-100">
           {/* Depth Selector */}
-          <div className="lg:col-span-7">
+          <div className={PAGES ? "lg:col-span-12" : "lg:col-span-7"}>
             <span className="block text-xs font-semibold text-slate-700 mb-2">
               Research Depth
             </span>
@@ -225,14 +226,14 @@ export function ResearchComposer({
                     }`}
                   >
                     <div className="text-xs font-semibold whitespace-nowrap truncate">
-                      {opt.title}
+                      {PAGES && opt.value === 'exhaustive' ? 'Wider Search' : opt.title}
                     </div>
                     <div
                       className={`mt-0.5 text-[11px] tabular-nums ${
                         selected ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
-                      {opt.subtitle}
+                      {PAGES ? {quick: '3 km · up to 12 listings', deep: '7 km · up to 25 listings', exhaustive: '12 km · up to 40 listings'}[opt.value] : opt.subtitle}
                     </div>
                   </button>
                 );
@@ -241,7 +242,7 @@ export function ResearchComposer({
           </div>
 
           {/* Required Fields Priority */}
-          <div className="lg:col-span-5">
+          {!PAGES && <div className="lg:col-span-5">
             <span className="block text-xs font-semibold text-slate-700 mb-2">
               Required Fields Priority (Stage 3 Enrichment)
             </span>
@@ -269,7 +270,7 @@ export function ResearchComposer({
                 );
               })}
             </div>
-          </div>
+          </div>}
         </div>
       </form>
     </section>

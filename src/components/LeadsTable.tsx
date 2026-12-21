@@ -17,7 +17,7 @@ import { filterLeads } from '../utils/leadProcessing';
 interface LeadsTableProps {
   leads: LeadRecord[];
   isRunning: boolean;
-  onReEnrichRow: (lead: LeadRecord) => Promise<void>;
+  onReEnrichRow?: (lead: LeadRecord) => Promise<void>;
   onDeleteRow: (leadId: string) => void;
   onFocusLeadOnMap?: (leadId: string) => void;
   onDownloadExcel: () => void;
@@ -307,13 +307,13 @@ export function LeadsTable({
                             type="button"
                             onClick={() => onFocusLeadOnMap(lead.id)}
                             aria-label={`Locate ${lead.name} on map`}
-                            title="Locate on Google Map"
+                            title="Locate on map"
                             className="p-1.5 text-slate-500 hover:text-emerald-700 rounded-md hover:bg-emerald-50 transition-colors cursor-pointer"
                           >
                             <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         )}
-                      <button
+                      {onReEnrichRow && <button
                         type="button"
                         onClick={() => onReEnrichRow(lead)}
                         disabled={Boolean(lead.isReEnriching)}
@@ -325,7 +325,7 @@ export function LeadsTable({
                           aria-hidden="true"
                         />
                         <span>{lead.isReEnriching ? 'Searching' : 'Re-Search Contacts'}</span>
-                      </button>
+                      </button>}
                       <button
                         type="button"
                         onClick={() => onDeleteRow(lead.id)}

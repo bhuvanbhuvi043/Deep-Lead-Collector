@@ -213,7 +213,7 @@ app.post('/api/research/re-enrich', async (req, res) => {
 });
 
 async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

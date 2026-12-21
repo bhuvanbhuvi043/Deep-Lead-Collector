@@ -7,8 +7,8 @@ interface PipelineTrackerProps {
 }
 
 const STAGES = [
-  { stage: 1, title: 'Deep Query Planning' },
-  { stage: 2, title: 'Grounded Discovery' },
+  { stage: 1, title: import.meta.env.MODE === 'pages' ? 'Locate Area' : 'Deep Query Planning' },
+  { stage: 2, title: import.meta.env.MODE === 'pages' ? 'Find Map Listings' : 'Grounded Discovery' },
   { stage: 3, title: 'Contact Enrichment' },
   { stage: 4, title: 'Excel Packaging' },
 ] as const;

@@ -26,3 +26,38 @@
     scroll-behavior: auto;
   }
 }
+
+.directory-map {
+  height: clamp(300px, 52vh, 485px);
+  z-index: 0;
+  background-color: #edf0ea;
+}
+.directory-pin::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 2px;
+  width: 23px;
+  height: 23px;
+  border: 2px solid white;
+  border-radius: 50% 50% 50% 0;
+  background: #08786b;
+  box-shadow: 0 1px 5px #17352d66;
+  transform: rotate(-45deg);
+}
+.directory-pin::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: white;
+}
+.directory-map .leaflet-popup-content > div {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}

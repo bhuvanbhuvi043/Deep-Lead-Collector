@@ -3,6 +3,7 @@ import { APIProvider, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Bell, BellOff, History } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CompletionBanner } from './components/CompletionBanner';
+import { DirectoryMap } from './components/DirectoryMap';
 import { GoogleMapsExplorer } from './components/GoogleMapsExplorer';
 import { HistorySidebar } from './components/HistorySidebar';
 import { LeadsTable } from './components/LeadsTable';
@@ -40,7 +41,8 @@ import {
   sendDesktopNotification,
 } from './utils/notifications';
 
-const STORAGE_KEY = 'deeplead_saved_jobs_v1';
+const PAGES = import.meta.env.MODE === 'pages';
+const STORAGE_KEY = PAGES ? 'deeplead_pages_jobs_v1' : 'deeplead_saved_jobs_v1';
 const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
 
 function makeClientId(prefix: string): string {
@@ -114,6 +116,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
   const [activeMapQuery, setActiveMapQuery] = useState(() => loadSavedJobs()[0]?.query || '');
   const [activeSubQueryProgress, setActiveSubQueryProgress] = useState<string | null>(null);
   const [isMapSearching, setIsMapSearching] = useState(false);
+  const [mapFocusRequest, setMapFocusRequest] = useState(0);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
 
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -126,6 +129,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
   const clientPausedRef = useRef(false);
   const clientStoppedRef = useRef(false);
   const sweepTokenRef = useRef(0);
+  const pagesAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const handleQuotaEvent = () => setGmpQuotaExceeded(true);
@@ -155,6 +159,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
   useEffect(() => {
     return () => {
       closeStream();
+      pagesAbortRef.current?.abort();
     };
   }, [closeStream]);
 
@@ -326,6 +331,35 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
     setBannerDismissed(false);
     setToastMessage(null);
     setSelectedLeadId(null);
+
+    if (PAGES) {
+      pagesAbortRef.current?.abort();
+      const controller = new AbortController();
+      pagesAbortRef.current = controller;
+      sweepModeRef.current = 'client';
+      try {
+        const { runPagesResearch } = await import('./utils/pagesResearch');
+        const job = await runPagesResearch(trimmed, depth, requiredFields, controller.signal,
+          () => waitWhileClientPaused(token),
+          next => {
+            if (sweepTokenRef.current === token) {
+              setActiveJob(clientPausedRef.current ? { ...next, status: 'paused' } : next);
+            }
+          });
+        if (sweepTokenRef.current !== token) return;
+        setActiveJob(job);
+        if (job.status === 'error') setSubmitError(job.errorMessage || 'Map search failed.');
+        else {
+          upsertSavedJob(job);
+          handleCompletionEffects(job);
+        }
+      } catch (err) {
+        if (sweepTokenRef.current === token) setSubmitError(err instanceof Error ? err.message : 'Search failed.');
+      } finally {
+        if (sweepTokenRef.current === token) setIsSubmitting(false);
+      }
+      return;
+    }
 
     // Fallback cleanly to server pipeline if visual Maps SDK isn't ready or quota already hit
     if (!mapsApiConfigured || !placesLib || gmpQuotaExceeded) {
@@ -926,6 +960,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
     if (sweepModeRef.current === 'client') {
       clientStoppedRef.current = true;
       clientPausedRef.current = false;
+      pagesAbortRef.current?.abort();
       return;
     }
     await fetch(`/api/research/${encodeURIComponent(activeJob.id)}/stop`, {
@@ -1009,11 +1044,14 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
   };
 
   const handleFocusLeadOnMap = (leadId: string) => {
+    setMapFocusRequest(n => n + 1);
     setSelectedLeadId(leadId);
     document.getElementById('map-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const handleSelectSavedJob = (job: ResearchJob) => {
+    pagesAbortRef.current?.abort();
+    setIsSubmitting(false);
     closeStream();
     sweepTokenRef.current += 1;
     setIsMapSearching(false);
@@ -1158,6 +1196,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <a href="#map-explorer" className="md:hidden rounded-lg bg-slate-100 px-2.5 py-2 text-xs font-semibold">Map</a>
           <button
             type="button"
             onClick={() => setMobileHistoryOpen(true)}
@@ -1165,7 +1204,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
             className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <History className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>History</span>
+            <span className="hidden min-[440px]:inline">History</span>
           </button>
 
           <button
@@ -1188,7 +1227,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
               <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             )}
             <span className="hidden sm:inline">{notificationButtonLabel}</span>
-            <span className="sm:hidden">{shortNotificationLabel}</span>
+            <span className="hidden min-[440px]:inline sm:hidden">{shortNotificationLabel}</span>
           </button>
         </div>
       </header>
@@ -1241,7 +1280,9 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
             onStop={handleStop}
           />
 
-          <GoogleMapsExplorer
+          {PAGES || !mapsApiConfigured || gmpQuotaExceeded ? (
+            <DirectoryMap job={activeJob} selectedId={selectedLeadId} onSelect={setSelectedLeadId} focusRequest={mapFocusRequest} />
+          ) : <GoogleMapsExplorer
             mapsApiConfigured={mapsApiConfigured}
             quotaExceeded={gmpQuotaExceeded}
             job={activeJob}
@@ -1254,20 +1295,24 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
             onReEnrichRow={handleReEnrichRow}
             selectedLeadId={selectedLeadId}
             onSelectLeadId={setSelectedLeadId}
-          />
+          />}
 
           <PipelineTracker job={activeJob} />
 
           <LeadsTable
             leads={activeJob?.leads ?? []}
             isRunning={isJobRunning}
-            onReEnrichRow={handleReEnrichRow}
+            onReEnrichRow={PAGES ? undefined : handleReEnrichRow}
             onDeleteRow={handleDeleteRow}
             onFocusLeadOnMap={handleFocusLeadOnMap}
             onDownloadExcel={() => handleDownloadExcel(activeJob)}
             onDownloadCsv={handleDownloadCsv}
             onCopyTable={handleCopyTable}
           />
+          {PAGES && <footer className="px-1 pb-3 text-xs text-slate-600">
+            Map data © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.
+            {' '}Search by <a className="underline" href="https://photon.komoot.io/">Photon</a>.
+          </footer>}
         </main>
       </div>
     </div>
@@ -1276,7 +1321,7 @@ function DeepLeadWorkspace({ mapsApiConfigured }: { mapsApiConfigured: boolean }
 
 export default function App() {
   const mapsApiConfigured = Boolean(
-    MAPS_API_KEY && MAPS_API_KEY !== 'MY_GOOGLE_MAPS_API_KEY'
+    !PAGES && MAPS_API_KEY && MAPS_API_KEY !== 'MY_GOOGLE_MAPS_API_KEY'
   );
 
   if (!mapsApiConfigured) {
